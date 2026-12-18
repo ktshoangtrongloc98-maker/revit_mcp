@@ -44,9 +44,10 @@ Antigravity / Claude / Cursor / VS Code (stdio)     ChatGPT / Remote AI (Streama
 
 ### Bước 1: Cài Revit Add-in (Revit 2026)
 
-**Cách A — Tải gói cài đặt dựng sẵn từ GitHub Actions (không cần cài .NET SDK):**
-1. Vào tab **Actions** trên repo này → chọn workflow **CI** mới nhất → tải artifact **`RevitMCP_Revit2026_Setup_v1.0`**.
-2. Giải nén toàn bộ file ZIP và chạy **`CaiDat_RevitMCP_Revit2026.bat`**.
+**Cách A — Tải trực tiếp bản phát hành mới nhất từ GitHub Releases (khuyến nghị, không cần cài .NET SDK):**
+1. Vào trang **[Releases (Latest)](https://github.com/ktshoangtrongloc98-maker/revit_mcp/releases/latest)** (tự động tạo phiên bản mới nhất sau mỗi lần Merge vào `main`).
+2. Tải **`RevitMCP_Revit2026_Setup_vX.X.X.zip`**, giải nén toàn bộ và nhấp đúp **`CaiDat_RevitMCP_Revit2026.bat`**.
+3. Tải thêm **`RevitMCP_Server_vX.X.X.zip`** nếu không muốn tự build TypeScript MCP Server.
 
 **Cách B — Build từ mã nguồn trên máy Windows (cần .NET 8 SDK):**
 ```powershell
