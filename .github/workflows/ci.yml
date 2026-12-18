@@ -16,6 +16,8 @@ jobs:
         working-directory: packages/mcp-server
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -45,6 +47,8 @@ jobs:
         revit_version: ["2026", "2025", "2024", "2023", "2022"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - name: Setup .NET 8 SDK
         uses: actions/setup-dotnet@v4
