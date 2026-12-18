@@ -1,4 +1,4 @@
-name: CI & Revit Add-in Build
+name: CI & Auto-Release (Revit 2022-2026)
 
 on:
   push:
@@ -6,10 +6,86 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type (patch, minor, major)"
+        required: false
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
 
 jobs:
+  prepare-version:
+    name: Compute Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+      should_release: ${{ steps.ver.outputs.should_release }}
+    steps:
+      - name: Determine next semantic version
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          INPUT_BUMP: ${{ github.event.inputs.bump }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "version=0.0.0-pr.${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "tag=pr-${PR_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          LATEST_TAG=$(gh api "repos/${{ github.repository }}/releases?per_page=100" \
+            --jq '[.[].tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] | sort_by(ltrimstr("v") | split(".") | map(tonumber)) | last // ""' 2>/dev/null || echo "")
+
+          if [ -z "$LATEST_TAG" ]; then
+            NEXT_VERSION="1.0.0"
+          else
+            CLEAN="${LATEST_TAG#v}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$CLEAN"
+            BUMP="${INPUT_BUMP:-patch}"
+
+            if echo "$COMMIT_MSG" | grep -qi '\[major\]'; then
+              BUMP="major"
+            elif echo "$COMMIT_MSG" | grep -qi '\[minor\]'; then
+              BUMP="minor"
+            fi
+
+            case "$BUMP" in
+              major)
+                MAJOR=$((MAJOR + 1))
+                MINOR=0
+                PATCH=0
+                ;;
+              minor)
+                MINOR=$((MINOR + 1))
+                PATCH=0
+                ;;
+              *)
+                PATCH=$((PATCH + 1))
+                ;;
+            esac
+            NEXT_VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          fi
+
+          echo "Computed release version: v${NEXT_VERSION} (previous: ${LATEST_TAG:-none})"
+          echo "version=${NEXT_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${NEXT_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "should_release=true" >> "$GITHUB_OUTPUT"
+
   mcp-server:
     name: MCP Server (TypeScript)
+    needs: prepare-version
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository (SHA-256 compatible)
@@ -42,8 +118,27 @@ jobs:
         working-directory: packages/mcp-server
         run: npm test
 
+      - name: Package MCP Server ZIP
+        env:
+          VER: ${{ needs.prepare-version.outputs.version }}
+        run: |
+          mkdir -p "dist/RevitMCP_Server_v${VER}"
+          cp -r packages/mcp-server/dist "dist/RevitMCP_Server_v${VER}/dist"
+          cp packages/mcp-server/package.json packages/mcp-server/package-lock.json "dist/RevitMCP_Server_v${VER}/"
+          cp README.md "dist/RevitMCP_Server_v${VER}/"
+          cp -r docs "dist/RevitMCP_Server_v${VER}/docs"
+          (cd dist && zip -rq "RevitMCP_Server_v${VER}.zip" "RevitMCP_Server_v${VER}")
+
+      - name: Upload MCP Server ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RevitMCP_Server_v${{ needs.prepare-version.outputs.version }}
+          path: dist/RevitMCP_Server_v${{ needs.prepare-version.outputs.version }}.zip
+          retention-days: 30
+
   revit-addin:
     name: Revit Add-in (Revit ${{ matrix.revit_version }})
+    needs: prepare-version
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -66,11 +161,68 @@ jobs:
       - name: Build and package Revit ${{ matrix.revit_version }} Add-in
         shell: pwsh
         run: |
-          .\scripts\build-addin.ps1 -RevitVersion ${{ matrix.revit_version }} -Configuration Release -PackageZip
+          .\scripts\build-addin.ps1 `
+            -RevitVersion ${{ matrix.revit_version }} `
+            -Version ${{ needs.prepare-version.outputs.version }} `
+            -Configuration Release `
+            -PackageZip
 
       - name: Upload Revit ${{ matrix.revit_version }} Setup ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: RevitMCP_Revit${{ matrix.revit_version }}_Setup_v1.0
-          path: dist/RevitMCP_Revit${{ matrix.revit_version }}_Setup_v1.0.zip
+          name: RevitMCP_Revit${{ matrix.revit_version }}_Setup_v${{ needs.prepare-version.outputs.version }}
+          path: dist/RevitMCP_Revit${{ matrix.revit_version }}_Setup_v${{ needs.prepare-version.outputs.version }}.zip
           retention-days: 30
+
+  auto-release:
+    name: Publish GitHub Release (${{ needs.prepare-version.outputs.tag }})
+    needs: [prepare-version, mcp-server, revit-addin]
+    if: ${{ needs.prepare-version.outputs.should_release == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release ZIP assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release-assets
+
+      - name: Create GitHub Release with downloadable ZIPs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare-version.outputs.tag }}
+          VER: ${{ needs.prepare-version.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat > release-notes.md <<EOF
+          ## HTL TOOL — Revit MCP Bridge ${TAG}
+
+          Bản phát hành tự động mới nhất sau khi merge vào nhánh \`main\`.
+
+          ### Tải nhanh cho Autodesk Revit 2026 (Khuyến nghị — dùng chung tab với HTL TOOL v4.0)
+          1. Tải **\`RevitMCP_Revit2026_Setup_${TAG}.zip\`** bên dưới, giải nén và chạy **\`CaiDat_RevitMCP_Revit2026.bat\`**.
+          2. Tải **\`RevitMCP_Server_${TAG}.zip\`** (chứa MCP Server đã build sẵn) để kết nối **Antigravity, Claude, ChatGPT, Cursor, VS Code**.
+          3. Mở **Revit 2026** → chọn **Always Load** → vào tab Ribbon **\`HTL TOOL\` → \`AI Bridge (MCP)\`**.
+
+          ### Phiên bản Revit hỗ trợ trong bản phát hành này
+          - **Revit 2026** (\`.NET 8\`): \`RevitMCP_Revit2026_Setup_${TAG}.zip\`
+          - **Revit 2025** (\`.NET 8\`): \`RevitMCP_Revit2025_Setup_${TAG}.zip\`
+          - **Revit 2024 / 2023 / 2022** (\`.NET Framework 4.8\`): các gói \`RevitMCP_Revit202x_Setup_${TAG}.zip\` tương ứng
+          - **MCP Server (TypeScript / Node.js)**: \`RevitMCP_Server_${TAG}.zip\`
+          EOF
+
+          gh release create "$TAG" \
+            --repo "$REPO" \
+            --target main \
+            --title "Revit MCP Bridge ${TAG} (Revit 2026 + HTL TOOL)" \
+            --notes "$(cat release-notes.md)" \
+            --generate-notes \
+            --latest \
+            "release-assets/RevitMCP_Revit2026_Setup_${TAG}.zip" \
+            "release-assets/RevitMCP_Server_${TAG}.zip" \
+            "release-assets/RevitMCP_Revit2025_Setup_${TAG}.zip" \
+            "release-assets/RevitMCP_Revit2024_Setup_${TAG}.zip" \
+            "release-assets/RevitMCP_Revit2023_Setup_${TAG}.zip" \
+            "release-assets/RevitMCP_Revit2022_Setup_${TAG}.zip"

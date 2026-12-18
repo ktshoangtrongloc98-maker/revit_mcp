@@ -1,0 +1,30 @@
+====================================================================
+  HTL TOOL — AI BRIDGE (REVIT MCP) CHO AUTODESK REVIT 2026
+  Ket noi Antigravity, Claude, ChatGPT, Cursor vao truc tiep Revit
+====================================================================
+
+1. CAI DAT ADD-IN REVIT 2026 (1 CLICK)
+--------------------------------------
+Buoc 1: DONG hoan toan Autodesk Revit 2026.
+Buoc 2: Giai nen toan bo file ZIP nay vao mot thu muc tren may Windows.
+Buoc 3: Nhap dup file:  CaiDat_RevitMCP_Revit2026.bat
+Buoc 4: Mo lai Revit 2026 -> chon "Always Load".
+Buoc 5: Mo tab Ribbon "HTL TOOL" -> nhom "AI Bridge (MCP)"
+        (nam cung tab voi nhom "Ramp Doc" cua HTL TOOL v4.0).
+        Cau noi TCP tu dong chay tai 127.0.0.1:48884.
+
+2. KET NOI AI (ANTIGRAVITY / CLAUDE / CHATGPT / CURSOR)
+-------------------------------------------------------
+- Tai them goi "RevitMCP_Server_vX.X.X.zip" (hoac clone repo revit_mcp),
+  giai nen va chay trong thu muc mcp-server (can Node.js >= 20):
+    npm install --omit=dev
+    node dist/index.js init-config --client all
+- Dan cau hinh vua tao vao Antigravity, Claude Desktop, Claude Code,
+  Cursor, VS Code, hoac chay che do HTTP cho ChatGPT:
+    node dist/index.js --transport http --port 3333 --auth-token <mat_khau>
+
+3. GO CAI DAT
+-------------
+Dong Revit 2026 va nhap dup file:  GoCaiDat_RevitMCP_Revit2026.bat
+
+Tai lieu chi tiet: https://github.com/ktshoangtrongloc98-maker/revit_mcp
