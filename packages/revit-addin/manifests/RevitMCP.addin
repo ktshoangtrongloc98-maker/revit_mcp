@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>HTL TOOL - Revit MCP Bridge</Name>
+    <Assembly>RevitMCP\RevitMCP.Addin.dll</Assembly>
+    <AddInId>9F4C6E12-4A7D-4B8E-9C31-7A2E8F502026</AddInId>
+    <FullClassName>RevitMCP.Addin.App</FullClassName>
+    <VendorId>HTLT</VendorId>
+    <VendorDescription>HTL TOOL - Universal AI Bridge (MCP) cho Autodesk Revit (Antigravity, Claude, ChatGPT, Cursor)</VendorDescription>
+  </AddIn>
+</RevitAddIns>

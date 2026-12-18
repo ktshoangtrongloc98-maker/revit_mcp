@@ -1,0 +1,48 @@
+{
+  "name": "@htl-tool/revit-mcp-server",
+  "version": "1.0.0",
+  "description": "Universal MCP Server bridging Antigravity, Claude, ChatGPT, Cursor, and other AI providers directly into Autodesk Revit (2022-2026, HTL TOOL ready)",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "revit-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "start:http": "node dist/index.js --transport http --port 3333",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "revit",
+    "mcp",
+    "model-context-protocol",
+    "bim",
+    "autodesk-revit",
+    "revit-2026",
+    "htl-tool",
+    "antigravity",
+    "claude",
+    "chatgpt"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}
