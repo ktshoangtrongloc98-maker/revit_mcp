@@ -1,0 +1,23 @@
+# Node / TypeScript
+node_modules/
+packages/mcp-server/dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# .NET / C#
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+dist/
+artifacts/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.env
+.env.local
